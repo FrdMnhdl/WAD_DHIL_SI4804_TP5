@@ -14,8 +14,11 @@ class BooksController extends Controller
      * ==========1===========
      * Tampilkan daftar semua buku
      */
+
     public function index()
     {
+        $books=Book::all();
+        return BookResource::collection($books);
     }
 
     /**
@@ -24,7 +27,23 @@ class BooksController extends Controller
      */
     public function store(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'title'=>'required|string|max255',
+            'author'=>'required|string|max255',
+        ]);
 
+        if($validator->fails()){
+            return response()->json([
+                'message'=>'Please check your request',
+                'errors'=>$validator->errors()
+            ]);
+        }
+
+        $books = Book::create($validator->validated());
+        return(new BookResource($books))
+            ->additional(['message' => 'Item created successfully'])
+            ->response()
+            ->setStatusCode(201);
     }
 
     /**
@@ -33,7 +52,11 @@ class BooksController extends Controller
      */
     public function show(string $id)
     {
-
+        $books = Book::find($id);
+        if(!$books){
+            return response()->json(['message'=>'item not found']);
+        }
+        return new BookResource($books);
     }
 
     /**
@@ -42,7 +65,22 @@ class BooksController extends Controller
      */
     public function update(Request $request, string $id)
     {
-
+        $validator = Validator::make($request->all(), [
+            'title'=>'required|string|max255',
+            'author'=>'required|string|max255',   
+        ]);
+        $books = Book::find($id);
+        if(!$books){
+            return response()->json([
+                'message'=>'Please check your request',
+                'errors'=>$validator->errors()
+            ]);
+        }
+        $books->update($validator->validated());
+        return(new BookResource($books))
+              ->additional(['message'=>'Item updated successfully'])
+              ->response()
+              ->setStatusCode(200);
     }
 
     /**
@@ -51,6 +89,13 @@ class BooksController extends Controller
      */
     public function destroy(string $id)
     {
+        $books = Book::find($id);
+        if(!$books){
+            return response()->json(['message'=>'item not found']);
+        }
+
+        $books->delete();
+        return response()->json(['message'=>'Item deleted successfully']);
     }
 
     /**
@@ -59,6 +104,15 @@ class BooksController extends Controller
      */
     public function borrowReturn(string $id)
     {
-
+        $books =Book::find($id);
+        if(!$books){
+            return response()->json(['message'=>'item not found'], Response::HTTP_NOT_FOUND);
+        }
+        $books->is_available = !$books->is_available;
+        $books->save();
+        return response()->json([
+            'message'=>'Status is updated',
+            'data'=>new BookResource($books),
+        ], Response::HTTP_OK);
     }
 }
